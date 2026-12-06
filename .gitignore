@@ -1,0 +1,41 @@
+# SentinelRAG project ignores
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.p12
+*.pfx
+secrets/
+credentials/
+
+# Python
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+.venv/
+venv/
+
+# Local data, databases, and model artifacts
+*.db
+*.sqlite
+*.sqlite3
+data/
+qdrant_storage/
+models/
+*.gguf
+*.safetensors
+
+# Frontend/build and editor files
+node_modules/
+dist/
+build/
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
