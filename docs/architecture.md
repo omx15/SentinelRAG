@@ -8,14 +8,16 @@ HTTP client
     v
 FastAPI application (backend/app/main.py)
     |-- request ID middleware (server generated; response header: X-Request-ID)
+    |-- generic error response with request ID (no exception text returned/logged)
     |-- GET / (service metadata)
     `-- /api/v1 router
           `-- GET /health (process liveness)
 
 Environment -> Settings (backend/app/core/config.py)
+Docker Compose -> Qdrant (loopback-bound, API-key protected, persistent named volume)
 ```
 
-The current system has no database, identity provider, vector store, LLM, or frontend. Empty top-level directories are reserved for later milestones, not evidence of implemented features.
+The API does not connect to Qdrant yet. There is no PostgreSQL database, identity provider, LLM, or frontend. Empty top-level directories are reserved for later milestones, not evidence of implemented features.
 
 ## Planned boundaries
 
@@ -31,12 +33,10 @@ These are design goals. They become implementation claims only after code and te
 
 ## Milestones
 
-- M1: stabilize the existing API and establish repository safety.
-- M2: configuration, logging, error handling, and focused tests.
-- M3: resource-conscious Docker Compose and Qdrant health/readiness.
+- M1: stabilize the existing API and establish repository safety (initial foundation committed).
+- M2: configuration, logging, error handling, and focused tests (implemented; HTTP integration remains unverified in the sandbox).
+- M3: resource-conscious Docker Compose and Qdrant (local service configuration added; actual startup validation pending).
 - M4-M5: secure ingestion, metadata, and permission-aware retrieval.
 - M6-M8: provider gateway, injection checks, DLP, and output inspection.
 - M9-M10: authentication/RBAC and synthetic red-team evaluation.
 - M11-M12: dashboard, documentation, and deployment review.
-
-The current code covers only a subset of M1 and the initial settings/request-correlation groundwork. The later milestones remain outstanding.

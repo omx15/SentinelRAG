@@ -1,6 +1,10 @@
-"""Request context middleware for correlation without trusting client IDs."""
+"""Request context middleware for correlation and safe request logging."""
 
+import logging
+from time import perf_counter
 from uuid import uuid4
+
+logger = logging.getLogger("sentinelrag.http")
 
 
 class RequestIdMiddleware:
@@ -16,12 +20,34 @@ class RequestIdMiddleware:
 
         request_id = str(uuid4())
         scope.setdefault("state", {})["request_id"] = request_id
+        started = perf_counter()
+        status_code = None
 
         async def send_with_request_id(message) -> None:
+            nonlocal status_code
             if message["type"] == "http.response.start":
-                headers = list(message.get("headers", []))
+                status_code = message["status"]
+                headers = [
+                    (name, value)
+                    for name, value in message.get("headers", [])
+                    if name.lower() != b"x-request-id"
+                ]
                 headers.append((b"x-request-id", request_id.encode("ascii")))
                 message["headers"] = headers
             await send(message)
 
-        await self.app(scope, receive, send_with_request_id)
+        try:
+            await self.app(scope, receive, send_with_request_id)
+        finally:
+            route = scope.get("route")
+            path_template = getattr(route, "path", "<unmatched>")
+            logger.info(
+                "request completed",
+                extra={
+                    "request_id": request_id,
+                    "http_method": scope.get("method", ""),
+                    "http_path_template": path_template,
+                    "http_status_code": status_code,
+                    "duration_ms": round((perf_counter() - started) * 1000, 2),
+                },
+            )

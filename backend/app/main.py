@@ -1,17 +1,13 @@
 """SentinelRAG API application."""
 
-import logging
-
-from fastapi import FastAPI
-
 from app.api.health import router as health_router
 from app.core.config import settings
+from app.core.errors import internal_server_error
+from app.core.logging import configure_logging
 from app.core.middleware import RequestIdMiddleware
+from fastapi import FastAPI
 
-logging.basicConfig(
-    level=getattr(logging, settings.log_level),
-    format="%(asctime)s %(levelname)s %(name)s %(message)s",
-)
+configure_logging(settings.log_level)
 
 app = FastAPI(
     title=settings.app_name,
@@ -19,6 +15,7 @@ app = FastAPI(
     version=settings.app_version,
 )
 app.add_middleware(RequestIdMiddleware)
+app.add_exception_handler(Exception, internal_server_error)
 app.include_router(health_router, prefix=settings.api_prefix)
 
 
