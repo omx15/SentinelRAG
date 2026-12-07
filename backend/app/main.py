@@ -7,7 +7,8 @@ from fastapi import FastAPI
 from app.api.auth import router as auth_router
 from app.api.documents import router as documents_router
 from app.api.health import router as health_router
-from app.core.body_limit import IngestionBodyLimitMiddleware
+from app.api.query import router as query_router
+from app.core.body_limit import BoundedBodyMiddleware
 from app.core.config import settings
 from app.core.database import Base, engine
 from app.core.errors import internal_server_error
@@ -30,12 +31,13 @@ app = FastAPI(
     version=settings.app_version,
     lifespan=lifespan,
 )
-app.add_middleware(IngestionBodyLimitMiddleware)
+app.add_middleware(BoundedBodyMiddleware)
 app.add_middleware(RequestIdMiddleware)
 app.add_exception_handler(Exception, internal_server_error)
 app.include_router(health_router, prefix=settings.api_prefix)
 app.include_router(auth_router, prefix=settings.api_prefix)
 app.include_router(documents_router, prefix=settings.api_prefix)
+app.include_router(query_router, prefix=settings.api_prefix)
 
 
 @app.get("/", tags=["System"])

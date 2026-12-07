@@ -17,6 +17,9 @@ class Settings:
     jwt_issuer: str = "sentinelrag"
     jwt_audience: str = "sentinelrag-api"
     database_url: str = field(default="", repr=False)
+    llm_provider: str = "none"
+    ollama_url: str = "http://127.0.0.1:11434"
+    ollama_model: str = ""
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -36,6 +39,9 @@ class Settings:
         backend_root = Path(__file__).resolve().parents[2]
         default_database = f"sqlite:///{(backend_root / 'data' / 'sentinelrag.db').as_posix()}"
         database_url = os.getenv("SENTINELRAG_DATABASE_URL", default_database).strip()
+        llm_provider = os.getenv("SENTINELRAG_LLM_PROVIDER", "none").strip().lower()
+        if llm_provider not in {"none", "ollama"}:
+            raise ValueError("SENTINELRAG_LLM_PROVIDER must be 'none' or 'ollama'")
 
         return cls(
             app_name=os.getenv("SENTINELRAG_APP_NAME", "SentinelRAG").strip() or "SentinelRAG",
@@ -46,6 +52,9 @@ class Settings:
             jwt_issuer=os.getenv("SENTINELRAG_JWT_ISSUER", "sentinelrag").strip() or "sentinelrag",
             jwt_audience=os.getenv("SENTINELRAG_JWT_AUDIENCE", "sentinelrag-api").strip() or "sentinelrag-api",
             database_url=database_url,
+            llm_provider=llm_provider,
+            ollama_url=os.getenv("SENTINELRAG_OLLAMA_URL", "http://127.0.0.1:11434").strip(),
+            ollama_model=os.getenv("SENTINELRAG_OLLAMA_MODEL", "").strip(),
         )
 
 

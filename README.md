@@ -2,22 +2,24 @@
 
 SentinelRAG is an early-stage framework for security controls in enterprise LLM and retrieval-augmented generation (RAG) applications.
 
-> **Current status:** the repository has a FastAPI API, shared-key JWT bearer verification, server-side role checks, a bounded text-ingestion API, regex redaction for a small set of PII patterns, tenant-scoped SQLite keyword search, and a local authenticated Qdrant Compose service. The API does not yet connect to Qdrant or an LLM. Prompt-injection defenses, general DLP, tool controls, OAuth2/JWKS identity, PostgreSQL deployment, and the dashboard are not implemented. This is not a production security boundary.
+> **Current status:** the project has a FastAPI API, shared-key JWT bearer verification, server-side tenant/role checks, bounded JSON document ingestion, SQLAlchemy/SQLite keyword search, limited pattern-based PII redaction and prompt-injection checks, and an opt-in loopback Ollama gateway. Qdrant runs as a separately validated Compose service but is not yet connected to the API. No hosted LLM, OAuth2/JWKS identity, PostgreSQL deployment, tool execution, audit pipeline, or dashboard is implemented. The injection and PII rules are incomplete. This is not a production security boundary.
 
 ## Current architecture
 
-- `backend/app/main.py`: FastAPI application and schema startup.
-- `backend/app/api/`: health, identity, and protected document endpoints.
-- `backend/app/core/`: settings, request/body limits, SQLAlchemy sessions, logging, generic errors.
-- `backend/app/security/`: JWT verification and deterministic common-PII redaction.
-- `backend/app/models/`: SQLAlchemy document and access-role models.
-- `backend/tests/`: contract, auth, tenant/role access, and synthetic PII tests.
-- `docker-compose.yml`: local Qdrant service, not yet connected to API.
-- `docs/`: architecture, security, document handling, and Docker setup.
+- `backend/app/main.py`: FastAPI application and database schema startup.
+- `backend/app/api/`: health, identity, document, and query endpoints.
+- `backend/app/core/`: settings, request/body limits, SQLAlchemy sessions, logging, safe errors.
+- `backend/app/security/`: HS256 verification, common PII redaction, and heuristic injection rules.
+- `backend/app/services/`: document ingestion workflow, bounded query orchestration, and local Ollama client.
+- `backend/app/repositories/`: tenant/role/classification-filtered SQLite queries.
+- `backend/app/models/`: SQLAlchemy document and access-role tables.
+- `backend/tests/`: identity, ACL, ingestion, redaction, query-policy, and mocked Ollama tests.
+- `docker-compose.yml`: authenticated local Qdrant service, not connected to the API.
+- `docs/`: architecture, security, document handling, Docker, and Ollama setup.
 
 ## Requirements and local development
 
-Python 3.11+ is required. Docker Desktop with Compose v2 is optional for the Qdrant development service.
+Python 3.11+ is required. Docker Desktop with Compose v2 is optional for Qdrant. Ollama is an optional host service; no model is downloaded or started by this project.
 
 ```powershell
 cd C:\Users\Omkar\SentinelRAG\backend
@@ -34,12 +36,13 @@ Swagger UI is at `http://127.0.0.1:8000/docs`.
 | GET | `/` | Service metadata |
 | GET | `/api/v1/health` | Process liveness only |
 | GET | `/api/v1/auth/whoami` | Return verified identity claims |
-| POST | `/api/v1/documents` | Ingest bounded JSON text as an owner-private document; admin may grant roles |
-| GET | `/api/v1/documents/search?q=...` | Tenant- and role-filtered keyword retrieval |
+| POST | `/api/v1/documents` | Ingest bounded text; owner-private by default |
+| GET | `/api/v1/documents/search?q=...` | Tenant/role-filtered keyword retrieval |
 | GET | `/api/v1/documents/{id}` | Read a document only when authorized |
+| POST | `/api/v1/query` | Optional local-model answer using authorized keyword context |
 | GET | `/openapi.json` | Generated OpenAPI schema |
 
-From `backend`, install test dependencies and run the suite:
+For tests, from `backend` install `requirements-dev.txt` and run:
 
 ```powershell
 python -m pip install -r requirements-dev.txt
@@ -58,12 +61,15 @@ python -m pytest -q
 | `SENTINELRAG_JWT_ISSUER` | `sentinelrag` | Expected JWT issuer |
 | `SENTINELRAG_JWT_AUDIENCE` | `sentinelrag-api` | Expected JWT audience |
 | `SENTINELRAG_DATABASE_URL` | backend SQLite file | SQLAlchemy database URL |
+| `SENTINELRAG_LLM_PROVIDER` | `none` | Set to `ollama` to enable local generation |
+| `SENTINELRAG_OLLAMA_URL` | `http://127.0.0.1:11434` | Loopback-only Ollama URL |
+| `SENTINELRAG_OLLAMA_MODEL` | unset | Previously installed local model name |
 
-See [security](docs/security.md), [document handling](docs/document-handling.md), and [Docker setup](docs/docker.md) before using the project with data.
+See [security](docs/security.md), [document handling](docs/document-handling.md), [Ollama gateway](docs/llm-gateway.md), and [Docker setup](docs/docker.md) before using the project with data.
 
 ## Known limitations
 
-The JWT mode is HS256 shared-secret only; there is no account store, token issuance, OAuth2 authorization-code flow, JWKS, revocation, or key rotation. The PII patterns cover email and common US phone/SSN formats only and are not a complete detector. SQLite is plaintext at rest. Search is keyword matching, not semantic retrieval. No model gateway, prompt-injection detection, general output DLP, tool policy, or frontend is implemented.
+JWT uses a shared HS256 key; account management, token issuance, OAuth2 authorization-code flow, JWKS, revocation, and rotation are absent. PII rules cover only email and common US SSN/phone formats. Injection checks match a few literal patterns and can miss paraphrases, encoding, or novel attacks. SQLite stores text without application-level encryption at rest. Retrieval is keyword-based, not vector search. Ollama is local-only; no real Ollama instance/model has been exercised here. No hosted provider, tool execution, persistent audit pipeline, or frontend exists.
 
 Use synthetic data for security tests. Contributions should include focused tests and state what has and has not been verified; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

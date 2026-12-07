@@ -1,11 +1,13 @@
-"""Bound buffered request size for the document ingestion route."""
+"""Bound request body sizes for document ingestion and LLM queries."""
 
 import json
 
 from app.core.config import settings
 
-_MAX_BODY_BYTES = 256 * 1024
-_INGEST_PATH = f"{settings.api_prefix}/documents"
+_BODY_LIMITS = {
+    ("POST", f"{settings.api_prefix}/documents"): 256 * 1024,
+    ("POST", f"{settings.api_prefix}/query"): 32 * 1024,
+}
 
 
 async def _reject(send, status_code: int, detail: str) -> None:
@@ -18,12 +20,13 @@ async def _reject(send, status_code: int, detail: str) -> None:
     await send({"type": "http.response.body", "body": body})
 
 
-class IngestionBodyLimitMiddleware:
+class BoundedBodyMiddleware:
     def __init__(self, app):
         self.app = app
 
     async def __call__(self, scope, receive, send) -> None:
-        if scope["type"] != "http" or scope.get("method") != "POST" or scope.get("path") != _INGEST_PATH:
+        limit = _BODY_LIMITS.get((scope.get("method"), scope.get("path")))
+        if scope["type"] != "http" or limit is None:
             await self.app(scope, receive, send)
             return
 
@@ -40,8 +43,8 @@ class IngestionBodyLimitMiddleware:
             if declared_length < 0:
                 await _reject(send, 400, "Invalid content length")
                 return
-            if declared_length > _MAX_BODY_BYTES:
-                await _reject(send, 413, "Document request is too large")
+            if declared_length > limit:
+                await _reject(send, 413, "Request body is too large")
                 return
 
         chunks: list[bytes] = []
@@ -52,8 +55,8 @@ class IngestionBodyLimitMiddleware:
                 return
             chunk = message.get("body", b"")
             total += len(chunk)
-            if total > _MAX_BODY_BYTES:
-                await _reject(send, 413, "Document request is too large")
+            if total > limit:
+                await _reject(send, 413, "Request body is too large")
                 return
             chunks.append(chunk)
             if not message.get("more_body", False):
