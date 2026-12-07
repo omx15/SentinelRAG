@@ -33,6 +33,7 @@ class Settings:
     qdrant_api_key: str | None = field(default=None, repr=False)
     qdrant_collection: str = "sentinelrag_documents_v1"
     vector_dimension: int = 384
+    analysis_roots: tuple[str, ...] = ()
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -72,6 +73,10 @@ class Settings:
         qdrant_api_key = os.getenv("SENTINELRAG_QDRANT_API_KEY") or None
         if vector_enabled and (not qdrant_api_key or len(qdrant_api_key) < 32):
             raise ValueError("SENTINELRAG_QDRANT_API_KEY must be at least 32 characters when vector search is enabled")
+        analysis_roots = tuple(
+            item.strip() for item in os.getenv("SENTINELRAG_ANALYSIS_ROOTS", "").split(os.pathsep)
+            if item.strip()
+        )
         qdrant_collection = os.getenv("SENTINELRAG_QDRANT_COLLECTION", "sentinelrag_documents_v1").strip()
         if not qdrant_collection or len(qdrant_collection) > 128:
             raise ValueError("SENTINELRAG_QDRANT_COLLECTION must contain 1 to 128 characters")
@@ -92,6 +97,7 @@ class Settings:
             qdrant_url=qdrant_url,
             qdrant_api_key=qdrant_api_key,
             qdrant_collection=qdrant_collection,
+            analysis_roots=analysis_roots,
         )
 
 

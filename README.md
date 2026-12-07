@@ -2,17 +2,18 @@
 
 SentinelRAG is an early-stage framework for security controls in enterprise LLM and retrieval-augmented generation (RAG) applications.
 
-> **Current status:** the project has a FastAPI API, shared-key JWT bearer verification, server-side tenant/role checks, bounded JSON document ingestion, SQLAlchemy/SQLite document metadata and ACLs, opt-in Qdrant chunk indexing with tenant/role/classification filters, lightweight feature-hash vectors, limited pattern-based PII redaction and prompt-injection checks, and an opt-in loopback Ollama gateway. Keyword search remains available when vector mode is disabled. No hosted LLM, OAuth2/JWKS identity, PostgreSQL deployment, tool execution, audit pipeline, or dashboard is implemented. The injection and PII rules are incomplete. This is not a production security boundary.
+> **Current status:** the project has a FastAPI API, shared-key JWT bearer verification, server-side tenant/role checks, bounded JSON document ingestion, SQLAlchemy/SQLite document metadata and ACLs, opt-in Qdrant chunk indexing with tenant/role/classification filters, lightweight feature-hash vectors, limited pattern-based PII redaction and prompt-injection checks, an opt-in loopback Ollama gateway, and an authenticated local SAST orchestration API for Semgrep, Bandit, and pip-audit. Application scanning is disabled unless explicit local roots are configured. Scanner availability and the limitations below apply. This is not a production security boundary.
 
 ## Current architecture
 
 - `backend/app/main.py`: FastAPI application and database schema startup.
-- `backend/app/api/`: health, identity, document, and query endpoints.
+- `backend/app/api/`: health, identity, document, query, and application-security scan endpoints.
 - `backend/app/core/`: settings, request/body limits, SQLAlchemy sessions, logging, safe errors.
 - `backend/app/security/`: HS256 verification, common PII redaction, and heuristic injection rules.
-- `backend/app/services/`: document ingestion/chunking workflow, embedding interface, Qdrant adapter, bounded query orchestration, and local Ollama client.
+- `backend/app/services/`: document ingestion/chunking workflow, embedding interface, Qdrant adapter, bounded query orchestration, local Ollama client, and scan orchestration.
+- `backend/app/security_analysis/`: workspace-root validation, bounded source snapshotting, safe scanner subprocess management, and finding normalization.
 - `backend/app/repositories/`: tenant/role/classification-filtered SQLite queries.
-- `backend/app/models/`: SQLAlchemy document and access-role tables.
+- `backend/app/models/`: SQLAlchemy document, access-role, scan, and finding tables.
 - `backend/tests/`: identity, ACL, ingestion, redaction, query-policy, mocked Ollama, and in-memory Qdrant filter tests.
 - `docker-compose.yml`: authenticated, loopback-only local Qdrant service with a 1 GiB memory limit.
 - `docs/`: architecture, security, document handling, Docker, and Ollama setup.
@@ -40,6 +41,9 @@ Swagger UI is at `http://127.0.0.1:8000/docs`.
 | GET | `/api/v1/documents/search?q=...` | Tenant/role-filtered keyword retrieval |
 | GET | `/api/v1/documents/{id}` | Read a document only when authorized |
 | POST | `/api/v1/query` | Optional local-model answer using authorized keyword or vector context |
+| POST | `/api/v1/security/scans` | Run static analysis on a directory under a configured local root (admin/analyst) |
+| GET | `/api/v1/security/scans` | List the caller's tenant scans (admin/analyst/viewer) |
+| GET | `/api/v1/security/scans/{id}` | Read a tenant-owned scan and a bounded findings page (admin/analyst/viewer) |
 | GET | `/openapi.json` | Generated OpenAPI schema |
 
 For tests, from `backend` install `requirements-dev.txt` and run:
@@ -68,12 +72,15 @@ python -m pytest -q
 | `SENTINELRAG_QDRANT_URL` | `http://127.0.0.1:6335` | Loopback Qdrant URL |
 | `SENTINELRAG_QDRANT_API_KEY` | unset | Required (32+ characters) when vector mode is enabled |
 | `SENTINELRAG_QDRANT_COLLECTION` | `sentinelrag_documents_v1` | Qdrant collection name |
+| `SENTINELRAG_ANALYSIS_ROOTS` | empty | Path-separated, absolute local directories permitted for static analysis; empty disables scanning |
+
+Application scanning is optional. Install the command-line scanners into the same backend environment with `python -m pip install -r requirements-security.txt` from `backend`. Only approved file extensions and requirements manifests are copied into a bounded temporary snapshot. The scan API never executes project source. See [application security analysis](docs/application-security.md) for limits, roles, tool behavior, and setup details.
 
 See [security](docs/security.md), [document handling](docs/document-handling.md), [Ollama gateway](docs/llm-gateway.md), and [Docker setup](docs/docker.md) before using the project with data.
 
 ## Known limitations
 
-JWT uses a shared HS256 key; account management, token issuance, OAuth2 authorization-code flow, JWKS, revocation, and rotation are absent. PII rules cover only email and common US SSN/phone formats. Injection checks match a few literal patterns and can miss paraphrases, encoding, or novel attacks. SQLite stores text without application-level encryption at rest. Vector mode uses deterministic feature hashing; it is not a semantic language embedding model. Qdrant is opt-in, and a live Docker-backed API test has not been run in this milestone. Ollama is local-only; no real Ollama instance/model has been exercised here. No hosted provider, tool execution, persistent audit pipeline, or frontend exists.
+JWT uses a shared HS256 key; account management, token issuance, OAuth2 authorization-code flow, JWKS, revocation, and rotation are absent. PII rules cover only email and common US SSN/phone formats. Injection checks match a few literal patterns and can miss paraphrases, encoding, or novel attacks. SQLite stores text without application-level encryption at rest. Vector mode uses deterministic feature hashing; it is not a semantic language embedding model. Qdrant is opt-in, and a live Docker-backed API test has not been run in this milestone. Ollama is local-only; no real Ollama instance/model has been exercised here. Static-analysis binaries are optional and unit tests mock external tools; missing or failed scanners are reported in each scan. No hosted provider, tool execution, persistent audit pipeline, or frontend exists.
 
 Use synthetic data for security tests. Contributions should include focused tests and state what has and has not been verified; see [CONTRIBUTING.md](CONTRIBUTING.md).
 

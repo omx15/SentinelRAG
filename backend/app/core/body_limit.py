@@ -7,6 +7,7 @@ from app.core.config import settings
 _BODY_LIMITS = {
     ("POST", f"{settings.api_prefix}/documents"): 256 * 1024,
     ("POST", f"{settings.api_prefix}/query"): 32 * 1024,
+    ("POST", f"{settings.api_prefix}/security/scans"): 8 * 1024,
 }
 
 

@@ -16,6 +16,12 @@ HTTP client
              -> SQLite authorization and payload integrity recheck
              -> bounded context -> local Ollama -> output PII redaction
 
+Authenticated application-security route
+  -> admin/analyst authorization -> configured-root path validation
+  -> bounded source snapshot (supported source + requirements manifests)
+  -> temporary copy -> fixed-argv Semgrep / Bandit / pip-audit subprocesses
+  -> normalized/redacted/deduplicated findings -> tenant-scoped SQLite records
+
 Docker Compose -> API-key-protected loopback Qdrant development service (1 GiB memory)
 ```
 
@@ -35,6 +41,8 @@ Only documents ingested after vector mode is enabled are indexed; there is not y
 8. SQLite stores text without application-level encryption at rest. Qdrant stores duplicated text chunks without application-level encryption. Use synthetic data until storage, secrets, backup, and deployment controls are designed.
 
 The test suite uses Qdrant's in-memory implementation for actual filter behavior. Docker Compose configuration is validated, but this milestone has not exercised a live Qdrant container through the API or a live Ollama model.
+
+Application-security scans are opt-in through `SENTINELRAG_ANALYSIS_ROOTS`. The API accepts an absolute project directory under one of these roots and scans a bounded snapshot. Scanner processes receive fixed server-built argument lists, no shell, a restricted environment, bounded captured output, and per-process timeouts. Findings and scan metadata are stored in SQL with tenant IDs; scan and finding queries both constrain by the caller tenant. Evidence is line-limited and passed through existing PII redaction plus common secret-pattern redaction. These patterns do not constitute complete secret detection. See `application-security.md` for policy and limitations.
 
 ## Planned boundaries
 

@@ -1,0 +1,5 @@
+# Optional external scanners for the local application-security analysis API.
+# Install these into the same Python environment that runs the FastAPI backend.
+bandit>=1.8,<2
+pip-audit>=2.9,<3
+semgrep>=1.100,<2
