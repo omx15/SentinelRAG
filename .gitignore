@@ -27,9 +27,14 @@ venv/
 *.sqlite3
 data/
 qdrant_storage/
-models/
+/models/
+/backend/models/
 *.gguf
 *.safetensors
+*.onnx
+*.pt
+*.pth
+*.bin
 
 # Frontend/build and editor files
 node_modules/

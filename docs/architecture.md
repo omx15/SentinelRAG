@@ -4,39 +4,48 @@
 
 ```text
 HTTP client
-    |
-    v
-FastAPI application (backend/app/main.py)
-    |-- request ID middleware (server generated; response header: X-Request-ID)
-    |-- generic error response with request ID (no exception text returned/logged)
-    |-- GET / (service metadata)
-    `-- /api/v1 router
-          `-- GET /health (process liveness)
+  -> request ID middleware
+  -> bounded request middleware for document ingestion
+  -> FastAPI routes
+       |-- public process liveness
+       |-- HS256 JWT verification -> server-derived Principal
+       |-- document ingest: Pydantic validation -> pattern redaction -> service
+       |      -> SQLAlchemy repository -> SQLite
+       `-- document search/read: tenant + role + classification SQL filters
 
-Environment -> Settings (backend/app/core/config.py)
-Docker Compose -> Qdrant (loopback-bound, API-key protected, persistent named volume)
+Docker Compose -> authenticated, loopback-bound Qdrant development service
+                 (not connected to the API yet)
 ```
 
-The API does not connect to Qdrant yet. There is no PostgreSQL database, identity provider, LLM, or frontend. Empty top-level directories are reserved for later milestones, not evidence of implemented features.
+The default SQLite file is `backend/data/sentinelrag.db`. Ingestion is plain JSON text only. Search is case-insensitive keyword search in SQLite; it does not use vectors or an LLM. The Qdrant service has been started and checked separately, but the API has no Qdrant client integration. There is no PostgreSQL service, external identity provider, LLM, or frontend.
+
+## Current trust boundaries
+
+1. JWT roles and tenant IDs become trusted only after HS256 signature and claim verification. The HS256 secret is shared-key development mode; no OAuth2/JWKS, rotation, or revocation exists.
+2. Document tenant and owner values come from the verified principal, never from the request body.
+3. Ingestion is restricted to `admin` and `ingestor`. An ingestor creates an owner-private document; only an admin may grant roles.
+4. Retrieval query conditions apply tenant, owner/role grant, and classification before content is returned. Non-visible document IDs return `404`.
+5. Regex redaction currently covers email and common US SSN/phone patterns. A match upgrades classification to `restricted`; a clean result does not prove text has no sensitive data.
+6. SQLite stores text without application-level encryption at rest. Use synthetic data only until storage, secrets, backup, and deployment controls are designed.
 
 ## Planned boundaries
 
-1. **Identity and policy:** validate authenticated principals and derive tenant/role context on the server. Never accept caller-supplied authorization claims as proof.
-2. **Ingestion:** validate file type and size, extract text in an isolated service, classify metadata, and retain provenance.
-3. **Storage and retrieval:** store tenant and access labels with each chunk; apply authorization filters before content reaches the model. Deny by default when policy context is missing.
-4. **LLM gateway:** compose prompts with retrieved content treated as untrusted data; apply input inspection, output inspection, and explicit model/provider configuration.
-5. **Tools:** allow only registered operations with typed arguments and per-principal policy checks. No arbitrary shell or URL execution.
-6. **Audit and evaluation:** record security-relevant decisions without logging raw secrets or unnecessary document text; use synthetic attack cases and measurable outcomes.
-7. **Operations:** expose readiness separately from liveness, apply resource limits, and keep secrets out of images and source control.
+- Add authenticated file extraction with type/size validation and isolated parsing.
+- Connect Qdrant through a client repository, add embeddings from a configurable local model, and apply tenant/role filters before retrieved text reaches a model.
+- Add a gateway with explicit provider configuration, prompt-injection handling, DLP, and output checks.
+- Add registered, typed tool actions with per-principal server-side policies; never arbitrary shell or URL execution.
+- Add append-only security audit records and synthetic red-team evaluations.
+- Add PostgreSQL migrations, readiness probes, resource limits, and an operational dashboard.
 
-These are design goals. They become implementation claims only after code and tests exist for the relevant boundary.
+These are design goals. They become implementation claims only after code and tests exist for each boundary.
 
-## Milestones
+## Milestone status
 
-- M1: stabilize the existing API and establish repository safety (initial foundation committed).
-- M2: configuration, logging, error handling, and focused tests (implemented; HTTP integration remains unverified in the sandbox).
-- M3: resource-conscious Docker Compose and Qdrant (local service configuration added; actual startup validation pending).
-- M4-M5: secure ingestion, metadata, and permission-aware retrieval.
-- M6-M8: provider gateway, injection checks, DLP, and output inspection.
-- M9-M10: authentication/RBAC and synthetic red-team evaluation.
-- M11-M12: dashboard, documentation, and deployment review.
+- M1: initial FastAPI stabilization and repository safety committed.
+- M2: settings, request IDs, log filtering, generic errors, unit tests, and live API checks implemented.
+- M3: resource-limited authenticated Qdrant Compose service validated locally; Qdrant remains disconnected from the API.
+- M4: bounded JSON text ingestion, SQLAlchemy/SQLite persistence, pattern redaction, and admin/ingestor gate implemented. File parsing and automated classification remain absent.
+- M5: tenant/owner/role/classification authorization and keyword search implemented. Semantic/vector retrieval remains absent.
+- M7-M8: prompt-injection detection and general DLP/output inspection remain outstanding; current redaction patterns are limited.
+- M9: shared-secret JWT and basic roles implemented; OAuth2/JWKS, user management, key rotation, and revocation remain outstanding.
+- M6, M10-M12: model gateway, red-team evaluation, frontend, PostgreSQL production setup, and deployment review remain outstanding.

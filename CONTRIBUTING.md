@@ -1,10 +1,10 @@
 # Contributing
 
-Thanks for helping improve SentinelRAG. The project is an early scaffold; keep security claims tied to working code and tests.
+Thanks for helping improve SentinelRAG. Keep security claims tied to working code and tests.
 
 ## Development setup
 
-Follow the local setup in [README.md](README.md). Work from the existing repository root and keep local environments, credentials, databases, model files, and user documents out of Git.
+Follow the local setup in [README.md](README.md). Keep local environments, credentials, databases, model files, and user documents out of Git.
 
 ## Changes
 
@@ -17,10 +17,10 @@ Follow the local setup in [README.md](README.md). Work from the existing reposit
 
 ## Checks
 
-From `backend`, run:
+From `backend`, install `requirements-dev.txt` and run:
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m pytest -q
 ```
 
-Describe any checks that could not run, including external services or platform constraints. Before a pull request, review `git diff` for secrets and generated artifacts.
+Before a pull request, review `git diff` for secrets and generated artifacts. State any checks that could not run, including external services or platform constraints.

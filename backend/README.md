@@ -1,15 +1,19 @@
-# SentinelRAG backend
+# Local development and API checks
 
-From `backend`, create a Python virtual environment, install `requirements.txt`, then run:
+From `backend`, install runtime dependencies to run the service:
 
 ```powershell
+python -m pip install -r requirements.txt
 python -m uvicorn app.main:app --reload
 ```
 
-Run the standard-library unit checks from `backend` with:
+To install the test runner and run checks:
 
 ```powershell
-python -m unittest discover -s tests -v
+python -m pip install -r requirements-dev.txt
+python -m pytest -q
 ```
 
-Settings are read from environment variables: `SENTINELRAG_APP_NAME`, `SENTINELRAG_APP_VERSION`, `SENTINELRAG_API_PREFIX`, and `SENTINELRAG_LOG_LEVEL`. The API currently exposes `/`, `/api/v1/health`, and `/openapi.json`. Health reports process-level liveness only; database, vector-store, and model readiness checks are not implemented yet. Unhandled exceptions receive a generic response and are logged with a request ID; exception details are not returned to callers.
+`python -m unittest discover -s tests -v` also works. Swagger UI is available at `/docs`. The `/api/v1/health` route is liveness-only; it does not probe the database, Qdrant, or an LLM.
+
+The protected API routes are `/api/v1/auth/whoami`, `POST /api/v1/documents`, `GET /api/v1/documents/search`, and `GET /api/v1/documents/{id}`. Ingestion is JSON text, capped at 256 KiB per request and 60,000 characters per content field. All document routes require a valid bearer token; ingestion is restricted to `admin` and `ingestor`. Document search is tenant/role/classification-filtered keyword search backed by SQLite, not semantic retrieval. See `../docs/document-handling.md` for details and known limits.
