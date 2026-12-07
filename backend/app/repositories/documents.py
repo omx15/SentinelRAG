@@ -55,3 +55,21 @@ def search_visible_documents(
 
 def get_visible_document(db: Session, principal: Principal, document_id: str) -> Document | None:
     return db.scalar(_authorized_documents_query(principal).where(Document.id == document_id))
+
+
+def get_visible_documents_by_ids(
+    db: Session, principal: Principal, document_ids: set[str]
+) -> dict[str, Document]:
+    """Recheck vector candidates against the authoritative tenant/ACL database query."""
+    if not document_ids:
+        return {}
+    query = _authorized_documents_query(principal).where(Document.id.in_(document_ids))
+    return {document.id: document for document in db.scalars(query).all()}
+
+
+def remove_document(db: Session, document_id: str) -> None:
+    """Compensate a failed vector write by removing its authoritative SQL record."""
+    document = db.get(Document, document_id)
+    if document is not None:
+        db.delete(document)
+        db.commit()

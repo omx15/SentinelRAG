@@ -10,13 +10,13 @@ There is no password store, token issuance endpoint, refresh flow, key rotation,
 
 ## Document access
 
-Document endpoints derive tenant and owner IDs from a verified principal. Ingestors create owner-private documents; only tenant admins can grant document roles. Search and direct-read SQL queries restrict tenant, owner/grant, and classification before returning content. See `document-handling.md` for the access matrix. Qdrant is not yet used by the API.
+Document endpoints derive tenant and owner IDs from a verified principal. Ingestors create owner-private documents; only tenant admins can grant document roles. Search and direct-read SQL queries restrict tenant, owner/grant, and classification before returning content. In vector mode, Qdrant also applies tenant and owner/role/classification filters before returning candidates. The application then checks candidate IDs and metadata against SQL, and drops chunks not found within the authorized SQL content. These controls are covered by Qdrant in-memory tests; no live Docker Qdrant API integration test has run. See `document-handling.md` for the access matrix.
 
 ## Data inspection and storage limits
 
 The current regex redactor recognizes email addresses and common US SSN/phone formats in document titles/content, redacts matched values, and forces matched documents to `restricted`. It can miss sensitive values outside those patterns and can produce false positives. Classification of other text remains supplied metadata, not an automated classifier.
 
-SQLite stores document text without application-level encryption at rest. The application does not yet provide migrations, retention/deletion, backups, or production PostgreSQL configuration. Use synthetic data only.
+SQLite stores document text without application-level encryption at rest. The application does not yet provide migrations, retention/deletion, backups, production PostgreSQL configuration, or durable SQL/Qdrant reconciliation. SQL and vector storage cannot commit atomically; failed indexing uses best-effort compensation. Qdrant contains duplicate chunk text and is not encrypted by the application. Use synthetic data only.
 
 ## Other controls
 

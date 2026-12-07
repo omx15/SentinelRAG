@@ -5,6 +5,14 @@ from __future__ import annotations
 import os
 from dataclasses import dataclass, field
 from pathlib import Path
+from urllib.parse import urlsplit
+
+
+def _parse_bool(value: str) -> bool:
+    normalized = value.strip().lower()
+    if normalized not in {"true", "false", "1", "0", "yes", "no"}:
+        raise ValueError("SENTINELRAG_VECTOR_ENABLED must be a boolean")
+    return normalized in {"true", "1", "yes"}
 
 
 @dataclass(frozen=True, slots=True)
@@ -20,6 +28,11 @@ class Settings:
     llm_provider: str = "none"
     ollama_url: str = "http://127.0.0.1:11434"
     ollama_model: str = ""
+    vector_enabled: bool = False
+    qdrant_url: str = "http://127.0.0.1:6335"
+    qdrant_api_key: str | None = field(default=None, repr=False)
+    qdrant_collection: str = "sentinelrag_documents_v1"
+    vector_dimension: int = 384
 
     @classmethod
     def from_env(cls) -> "Settings":
@@ -43,6 +56,26 @@ class Settings:
         if llm_provider not in {"none", "ollama"}:
             raise ValueError("SENTINELRAG_LLM_PROVIDER must be 'none' or 'ollama'")
 
+        vector_enabled = _parse_bool(os.getenv("SENTINELRAG_VECTOR_ENABLED", "false"))
+        qdrant_url = os.getenv("SENTINELRAG_QDRANT_URL", "http://127.0.0.1:6335").strip()
+        parsed = urlsplit(qdrant_url)
+        if (
+            parsed.scheme != "http"
+            or parsed.hostname not in {"localhost", "127.0.0.1", "::1"}
+            or parsed.username is not None
+            or parsed.password is not None
+            or parsed.path not in {"", "/"}
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("SENTINELRAG_QDRANT_URL must be an unauthenticated loopback HTTP URL")
+        qdrant_api_key = os.getenv("SENTINELRAG_QDRANT_API_KEY") or None
+        if vector_enabled and (not qdrant_api_key or len(qdrant_api_key) < 32):
+            raise ValueError("SENTINELRAG_QDRANT_API_KEY must be at least 32 characters when vector search is enabled")
+        qdrant_collection = os.getenv("SENTINELRAG_QDRANT_COLLECTION", "sentinelrag_documents_v1").strip()
+        if not qdrant_collection or len(qdrant_collection) > 128:
+            raise ValueError("SENTINELRAG_QDRANT_COLLECTION must contain 1 to 128 characters")
+
         return cls(
             app_name=os.getenv("SENTINELRAG_APP_NAME", "SentinelRAG").strip() or "SentinelRAG",
             app_version=os.getenv("SENTINELRAG_APP_VERSION", "0.1.0").strip() or "0.1.0",
@@ -55,6 +88,10 @@ class Settings:
             llm_provider=llm_provider,
             ollama_url=os.getenv("SENTINELRAG_OLLAMA_URL", "http://127.0.0.1:11434").strip(),
             ollama_model=os.getenv("SENTINELRAG_OLLAMA_MODEL", "").strip(),
+            vector_enabled=vector_enabled,
+            qdrant_url=qdrant_url,
+            qdrant_api_key=qdrant_api_key,
+            qdrant_collection=qdrant_collection,
         )
 
 

@@ -28,6 +28,6 @@ The model prompt labels evidence as untrusted data, but prompt wording is not th
 
 ## Limits
 
-Retrieval is exact, case-insensitive keyword matching in SQLite. Qdrant and embeddings are not connected. Injection checks recognize only several literal patterns; they can miss paraphrases, encoding, hidden text, and novel attacks, and may block benign security documentation. The regex DLP handles only email and common US SSN/phone formats. A clear scan is not evidence that content is safe.
+Retrieval uses SQLite keyword matching by default. When `SENTINELRAG_VECTOR_ENABLED=true`, the query service uses Qdrant-filtered vector context generated with lightweight deterministic feature hashing; see `document-handling.md` and `docker.md`. The vectors do not provide semantic language understanding. Injection checks recognize only several literal patterns; they can miss paraphrases, encoding, hidden text, and novel attacks, and may block benign security documentation. The regex DLP handles only email and common US SSN/phone formats. A clear scan is not evidence that content is safe.
 
 The Ollama request shape follows its documented `POST /api/chat` API with `stream: false`. The client is covered by mock-transport tests, but no real local Ollama service or model has been tested. Hosted model providers, authentication to a remote model, streaming, citations, and audit persistence are not implemented.
